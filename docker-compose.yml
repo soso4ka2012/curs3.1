@@ -1,0 +1,77 @@
+services:
+  node1:
+    build: .
+    ports:
+      - "8011:8000"
+    environment:
+      NODE_ADDRESS: http://node1:8000
+      DATABASE_URL: postgresql+psycopg2://ipfs:ipfs_password@db:5432/ipfs_node1
+      REGISTRY_URL: http://registry:8000
+    depends_on:
+      db:
+        condition: service_healthy
+      registry:
+        condition: service_started
+
+  node2:
+    build: .
+    ports:
+      - "8012:8000"
+    environment:
+      NODE_ADDRESS: http://node2:8000
+      DATABASE_URL: postgresql+psycopg2://ipfs:ipfs_password@db:5432/ipfs_node2
+      REGISTRY_URL: http://registry:8000
+    depends_on:
+      db:
+        condition: service_healthy
+      registry:
+        condition: service_started
+
+  node3:
+    build: .
+    ports:
+      - "8015:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://ipfs:ipfs_password@db:5432/ipfs_node3
+      REGISTRY_URL: http://registry:8000
+      NODE_ADDRESS: http://node3:8000
+    depends_on:
+      db:
+        condition: service_healthy
+      registry:
+        condition: service_started
+
+  uploader:
+    build: .
+    ports:
+      - "8013:8000"
+    environment:
+      IPFS_NODE_URL: http://node1:8000
+    command: uvicorn uploader.main:app --host 0.0.0.0 --port 8000
+    depends_on:
+      - node1
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ipfs
+      POSTGRES_USER: ipfs
+      POSTGRES_PASSWORD: ipfs_password
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ipfs -d ipfs"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  registry:
+    build: .
+    ports:
+      - "8014:8000"
+    command: uvicorn registry.main:app --host 0.0.0.0 --port 8000
+
+volumes:
+  postgres_data:
